@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>당곡고등학교 급식</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: system-ui, sans-serif;
+      background: #f2f5f9;
+      color: #222;
+    }
+    main {
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 24px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+    h1 { margin-top: 0; font-size: 1.4rem; text-align: center; }
+    label { display: block; margin-bottom: 6px; font-weight: bold; }
+    input {
+      width: 100%;
+      padding: 10px;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+    #status { text-align: center; color: #666; }
+    #menu { padding: 0; list-style: none; }
+    #menu li { padding: 10px 0; border-bottom: 1px solid #eee; text-align: center; }
+    #calorie { text-align: right; font-weight: bold; color: #2563eb; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🍚 당곡고등학교 점심</h1>
+
+    <label for="date">날짜 선택</label>
+    <input type="date" id="date">
+
+    <p id="status" aria-live="polite"></p>
+    <ul id="menu"></ul>
+    <p id="calorie"></p>
+  </main>
+
+  <script>
+    const API_URL = "https://open.neis.go.kr/hub/mealServiceDietInfo";
+
+    const dateInput = document.getElementById("date");
+    const statusText = document.getElementById("status");
+    const menuList = document.getElementById("menu");
+    const calorieText = document.getElementById("calorie");
+
+    // 가장 최근 요청 번호 (늦게 도착한 이전 응답을 무시하기 위함)
+    let latestRequest = 0;
+
+    // 한국 시간 기준 오늘 날짜를 YYYY-MM-DD 형식으로 반환
+    function getTodayKST() {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Seoul",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(new Date());
+
+      const get = (type) => parts.find((p) => p.type === type).value;
+      return `${get("year")}-${get("month")}-${get("day")}`;
+    }
+
+    // "(1.5.6.)"처럼 숫자와 점으로만 된 괄호를 제거. "(완)" 같은 괄호는 유지
+    function removeAllergy(name) {
+      return name.replace(/\(\s*\d[\d.\s]*\)/g, "").trim();
+    }
+
+    function clearMeal() {
+      menuList.replaceChildren();
+      calorieText.textContent = "";
+    }
+
+    function showMeal(row) {
+      const dishes = row.DDISH_NM
+        .split(/<br\s*\/?>/i)
+        .map(removeAllergy)
+        .filter(Boolean);
+
+      for (const dish of dishes) {
+        const li = document.createElement("li");
+        li.textContent = dish;
+        menuList.appendChild(li);
+      }
+
+      calorieText.textContent = row.CAL_INFO ? `칼로리: ${row.CAL_INFO}` : "";
+    }
+
+    async function loadMeal(date) {
+      const requestId = ++latestRequest;
+      clearMeal();
+
+      if (!date) {
+        statusText.textContent = "날짜를 선택해 주세요.";
+        return;
+      }
+
+      statusText.textContent = "급식을 불러오는 중...";
+
+      const params = new URLSearchParams({
+        Type: "json",
+        ATPT_OFCDC_SC_CODE: "B10",
+        SD_SCHUL_CODE: "7010073",
+        MMEAL_SC_CODE: "2",
+        MLSV_YMD: date.replaceAll("-", "")
+      });
+
+      try {
+        const response = await fetch(`${API_URL}?${params}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+
+        if (requestId !== latestRequest) return;
+
+        // 데이터가 없는 경우
+        if (data.RESULT?.CODE === "INFO-200") {
+          statusText.textContent = "이 날은 급식이 없어요.";
+          return;
+        }
+
+        const rows = data.mealServiceDietInfo?.[1]?.row;
+        if (!rows?.length) {
+          throw new Error(data.RESULT?.MESSAGE || "알 수 없는 응답");
+        }
+
+        showMeal(rows[0]);
+        statusText.textContent = "";
+      } catch (error) {
+        if (requestId !== latestRequest) return;
+        console.error(error);
+        statusText.textContent = "급식 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
+      }
+    }
+
+    dateInput.addEventListener("change", () => loadMeal(dateInput.value));
+
+    dateInput.value = getTodayKST();
+    loadMeal(dateInput.value);
+  </script>
+</body>
+</html>
