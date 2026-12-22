@@ -8,104 +8,264 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 24px 16px;
+      padding: 24px 16px 360px;
       font-family: system-ui, sans-serif;
-      background: #f2f5f9;
+      background: linear-gradient(#dcefff, #fff4e6);
+      background-attachment: fixed;
       color: #222;
     }
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
     main {
+      position: relative;
       max-width: 420px;
       margin: 0 auto;
       padding: 24px;
-      background: #fff;
+      background: rgba(255, 255, 255, 0.9);
       border-radius: 16px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
     }
     h1 { margin-top: 0; font-size: 1.4rem; text-align: center; }
     label { display: block; margin-bottom: 6px; font-weight: bold; }
-    input {
-      width: 100%;
-      padding: 10px;
-      font-size: 1rem;
-      border: 1px solid #ccc;
-      border-radius: 8px;
-    }
+    input { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #ccc; border-radius: 8px; }
     #status { text-align: center; color: #666; }
     #menu { padding: 0; list-style: none; }
-    #menu li { padding: 10px 0; border-bottom: 1px solid #eee; text-align: center; }
+    #menu li { padding: 8px 0; border-bottom: 1px solid #eee; text-align: center; }
     #calorie { text-align: right; font-weight: bold; color: #2563eb; }
+    #allergy { font-size: 0.9rem; color: #b45309; }
   </style>
 </head>
 <body>
+  <canvas id="scene" aria-hidden="true"></canvas>
   <main>
     <h1>🍚 당곡고등학교 점심</h1>
-
     <label for="date">날짜 선택</label>
     <input type="date" id="date">
-
     <p id="status" aria-live="polite"></p>
     <ul id="menu"></ul>
     <p id="calorie"></p>
+    <p id="allergy"></p>
   </main>
 
   <script>
     const API_URL = "https://open.neis.go.kr/hub/mealServiceDietInfo";
-
     const dateInput = document.getElementById("date");
     const statusText = document.getElementById("status");
     const menuList = document.getElementById("menu");
     const calorieText = document.getElementById("calorie");
+    const allergyText = document.getElementById("allergy");
 
-    // 가장 최근 요청 번호 (늦게 도착한 이전 응답을 무시하기 위함)
     let latestRequest = 0;
+    let todayAllergens = []; // 오늘 급식에 든 알레르기 번호
 
-    // 한국 시간 기준 오늘 날짜를 YYYY-MM-DD 형식으로 반환
+    // ───────── 3D 모델: 공(ball) 여러 개를 조합 ─────────
+    const ball = (x, y, z, r, color) => ({ x, y, z, r, color });
+
+    // 고리 모양으로 공 배치
+    const ring = (n, radius, y, r, color) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2;
+        return ball(Math.cos(a) * radius, y, Math.sin(a) * radius, r, color);
+      });
+
+    // 선을 따라 공 배치
+    const line = (n, from, to, r, color) =>
+      Array.from({ length: n }, (_, i) => {
+        const t = i / (n - 1);
+        return ball(...from.map((v, k) => v + (to[k] - v) * t), r, color);
+      });
+
+    const FOODS = {
+      1:  ["난류", [ball(0,0,0,.7,"#fff1d6"), ball(0,.35,0,.55,"#fff1d6")]],
+      2:  ["우유", [...line(5,[0,-.6,0],[0,.3,0],.5,"#f4f8ff"), ball(0,.75,0,.3,"#f4f8ff"), ball(0,1.05,0,.22,"#3b82f6")]],
+      3:  ["메밀", [ball(0,0,0,.45,"#8b6b4a"), ball(.5,.35,0,.32,"#a5825c"), ball(-.5,.2,.2,.35,"#6f5238"), ball(.1,-.55,-.2,.33,"#a5825c")]],
+      4:  ["땅콩", [ball(0,.4,0,.48,"#d9a55b"), ball(0,0,0,.34,"#d9a55b"), ball(0,-.45,0,.55,"#d9a55b")]],
+      5:  ["대두", [ball(-.45,-.2,0,.42,"#e8cf6a"), ball(.45,-.2,0,.42,"#e8cf6a"), ball(0,.4,0,.42,"#f2dc7e")]],
+      6:  ["밀", [...line(5,[0,-1,0],[0,.9,0],.12,"#c99a2e"), ...[0,.3,.6].flatMap(y => [ball(-.25,y,0,.22,"#f0c34e"), ball(.25,y+.1,0,.22,"#f0c34e")])]],
+      7:  ["고등어", [...line(7,[-.6,0,0],[.5,0,0],.34,"#5b7fa6"), ball(.75,0,0,.28,"#5b7fa6"), ball(-.95,.3,0,.18,"#38587c"), ball(-.95,-.3,0,.18,"#38587c"), ball(.82,.1,-.24,.07,"#111111")]],
+      8:  ["게", [ball(0,0,0,.6,"#ef5b3c"), ...[-1,1].flatMap(s => [ball(s*.85,.45,0,.27,"#ef5b3c"), ...line(3,[s*.6,-.2,0],[s*1,-.6,0],.12,"#d9452a")]), ball(-.2,.65,-.2,.11,"#222222"), ball(.2,.65,-.2,.11,"#222222")]],
+      9:  ["새우", Array.from({length:8}, (_, i) => ball(Math.cos(i*.6)*.65, Math.sin(i*.6)*.65, 0, .4-i*.035, i%2 ? "#ffb199" : "#ff7f5c"))],
+      10: ["돼지고기", [ball(0,0,0,.75,"#ffabb8"), ball(0,-.1,-.6,.34,"#ff8fa1"), ball(-.55,.6,0,.25,"#ff8fa1"), ball(.55,.6,0,.25,"#ff8fa1"), ball(-.12,-.1,-.93,.06,"#7a3342"), ball(.12,-.1,-.93,.06,"#7a3342")]],
+      11: ["복숭아", [ball(-.2,0,0,.65,"#ff9e8a"), ball(.2,0,0,.65,"#ffb59a"), ball(.15,.75,0,.18,"#5cae4a")]],
+      12: ["토마토", [ball(0,-.05,0,.75,"#e83b30"), ...ring(5,.25,.68,.13,"#3f9a3a")]],
+      13: ["아황산류", [...ring(6,.4,-.45,.28,"#c9b6e8"), ...line(4,[0,-.4,0],[0,.7,0],.25,"#b49be0"), ball(0,1,0,.2,"#7656a8")]],
+      14: ["호두", [ball(-.25,0,0,.6,"#a8743f"), ball(.25,0,0,.6,"#b9844c"), ...line(5,[0,-.45,-.55],[0,.45,-.55],.13,"#7d522b")]],
+      15: ["닭고기", [ball(.2,.25,0,.62,"#c9772e"), ball(-.2,-.2,0,.35,"#c9772e"), ...line(4,[-.4,-.4,0],[-.8,-.8,0],.13,"#fff3dc"), ball(-.95,-.75,0,.16,"#fff3dc"), ball(-.75,-.95,0,.16,"#fff3dc")]],
+      16: ["쇠고기", [...ring(8,.55,0,.35,"#a93f3f"), ball(0,0,0,.45,"#c65353"), ball(.2,0,-.4,.14,"#f6dede")]],
+      17: ["오징어", [ball(0,.55,0,.4,"#e9b7c8"), ball(0,.15,0,.45,"#e9b7c8"), ...[-.4,-.13,.13,.4].flatMap(x => line(4,[x*.7,-.2,0],[x*1.6,-1,0],.11,"#d991ab")), ball(-.17,.15,-.42,.08,"#222222"), ball(.17,.15,-.42,.08,"#222222")]],
+      18: ["조개류", [...Array.from({length:7}, (_, i) => line(4,[0,-.5,0],[Math.cos(.4+i*.39)*.95, Math.sin(.4+i*.39)*1.1-.4, 0],.18, i%2 ? "#f2c9a0" : "#e3a978")).flat()]],
+      19: ["잣", [ball(0,-.3,0,.5,"#f3dfac"), ball(0,.15,0,.38,"#f3dfac"), ball(0,.5,0,.24,"#f3dfac")]]
+    };
+
+    // 직접 만든 캐릭터
+    const BUDDIES = [
+      { name: "몽글이", body: [ball(0,0,0,.9,"#8fdcc2"), ball(-.6,-.4,0,.5,"#8fdcc2"), ball(.6,-.4,0,.5,"#8fdcc2"), ball(0,1,0,.14,"#4a9d5b"), ball(.22,1.15,0,.2,"#6cc476")] },
+      { name: "네모리", body: [-.45,.45].flatMap(x => [-.45,.45].flatMap(y => [-.3,.3].map(z => ball(x,y,z,.58,"#b7a1f0")))) },
+      { name: "뾰롱이", body: [ball(0,-.3,0,.9,"#ffae6b"), ball(0,.35,0,.65,"#ffae6b"), ball(0,.9,0,.35,"#ffae6b"), ball(0,1.4,0,.16,"#ffe066")] }
+    ];
+
+    // ───────── 그리기 ─────────
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    function resize() {
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = innerWidth * ratio;
+      canvas.height = innerHeight * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+    addEventListener("resize", resize);
+    resize();
+
+    // 구의 입체감은 방사형 그라데이션으로 표현
+    function drawSphere(x, y, r, color) {
+      const g = ctx.createRadialGradient(x - r*.35, y - r*.35, r*.05, x, y, r);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(.3, color);
+      g.addColorStop(1, color);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.07)";
+      ctx.beginPath();
+      ctx.arc(x, y, r, -.2, Math.PI * .8);
+      ctx.fill();
+    }
+
+    // Y축 회전 → 원근 투영 → 먼 것부터 그리기
+    function drawModel(balls, cx, cy, size, angle) {
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      balls
+        .map(b => ({ ...b, rx: b.x*cos + b.z*sin, rz: -b.x*sin + b.z*cos }))
+        .sort((a, b) => b.rz - a.rz)
+        .forEach(b => {
+          const p = 6 / (6 + b.rz); // 가까울수록 크게
+          drawSphere(cx + b.rx*size*p, cy - b.y*size*p, b.r*size*p, b.color);
+        });
+    }
+
+    function drawFace(cx, cy, s, crying, time) {
+      ctx.fillStyle = "#333";
+      ctx.strokeStyle = "#333";
+      ctx.lineWidth = Math.max(2, s * .07);
+      for (const side of [-1, 1]) {
+        const ex = cx + side*s*.38, ey = cy - s*.15;
+        ctx.beginPath();
+        if (crying) { // > < 모양 눈
+          ctx.moveTo(ex + side*s*.13, ey - s*.12);
+          ctx.lineTo(ex - side*s*.08, ey);
+          ctx.lineTo(ex + side*s*.13, ey + s*.12);
+          ctx.stroke();
+          // 흘러내리는 눈물방울
+          for (let i = 0; i < 3; i++) {
+            const t = (time*.9 + i/3) % 1;
+            drawSphere(ex + side*s*(.1 + t*.45), ey + s*(.15 + t*t*1.1), s*.12*(1 - t*.4), "#55b8ff");
+          }
+          ctx.fillStyle = "#333";
+        } else {
+          ctx.arc(ex, ey, s*.1, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      // 입 (먹는 동안 우물우물)
+      ctx.fillStyle = "#8b3048";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + s*.2, s*.17, s*(.06 + Math.abs(Math.sin(time*7))*.12), 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    function animate(ms) {
+      const time = ms / 1000;
+      const w = innerWidth, h = innerHeight;
+      const s = Math.min(w / 10, 70);
+      ctx.clearRect(0, 0, w, h);
+      ctx.textAlign = "center";
+      ctx.font = "bold 14px system-ui";
+
+      BUDDIES.forEach((buddy, i) => {
+        const cx = w * (i*2 + 1) / 6;
+        const cy = h - s*1.9 + Math.sin(time*3 + i*2) * 5;
+        const cycle = (time / 4 + i / 3) % 1;           // 4초에 한 번 먹기
+        const turn = Math.floor(time / 4 + i / 3);
+        const hasFood = todayAllergens.length > 0;
+        const crying = hasFood && cycle > .45;
+
+        drawModel(buddy.body, cx, cy, s, Math.sin(time + i) * .25);
+        drawFace(cx, cy, s, crying, time);
+        ctx.fillStyle = "#444";
+        ctx.fillText(buddy.name, cx, h - 10);
+
+        if (!hasFood) return;
+        const number = todayAllergens[(turn * 3 + i) % todayAllergens.length];
+        const [name, model] = FOODS[number];
+        // 위에서 입으로 내려오고, 한 입씩 작아짐
+        const move = Math.min(cycle / .45, 1);
+        const left = cycle < .45 ? 1 : Math.max(0, 1 - Math.floor((cycle - .45) / .15 + 1) * .25);
+        if (left > 0) {
+          const fy = cy - s*2.7 + s*3.1*move;
+          drawModel(model, cx, fy, s*.55*left, time*1.8);
+          if (cycle < .3) {
+            ctx.fillStyle = "#444";
+            ctx.fillText(name, cx, fy - s*.9);
+          }
+        }
+      });
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+    // ───────── 급식 조회 ─────────
     function getTodayKST() {
       const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: "Asia/Seoul",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
+        timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
       }).formatToParts(new Date());
-
       const get = (type) => parts.find((p) => p.type === type).value;
       return `${get("year")}-${get("month")}-${get("day")}`;
     }
 
-    // "(1.5.6.)"처럼 숫자와 점으로만 된 괄호를 제거. "(완)" 같은 괄호는 유지
-    function removeAllergy(name) {
-      return name.replace(/\(\s*\d[\d.\s]*\)/g, "").trim();
-    }
+    const ALLERGY_PATTERN = /\(\s*\d[\d.\s]*\)/g;
 
-    function clearMeal() {
-      menuList.replaceChildren();
-      calorieText.textContent = "";
+    function findAllergens(text) {
+      const numbers = (text.match(ALLERGY_PATTERN) || [])
+        .flatMap(group => group.match(/\d+/g).map(Number))
+        .filter(n => FOODS[n]);
+      return [...new Set(numbers)].sort((a, b) => a - b);
     }
 
     function showMeal(row) {
       const dishes = row.DDISH_NM
         .split(/<br\s*\/?>/i)
-        .map(removeAllergy)
+        .map(name => name.replace(ALLERGY_PATTERN, "").trim())
         .filter(Boolean);
-
       for (const dish of dishes) {
         const li = document.createElement("li");
         li.textContent = dish;
         menuList.appendChild(li);
       }
-
       calorieText.textContent = row.CAL_INFO ? `칼로리: ${row.CAL_INFO}` : "";
+      todayAllergens = findAllergens(row.DDISH_NM);
+      allergyText.textContent = todayAllergens.length
+        ? "⚠️ 알레르기 품목: " + todayAllergens.map(n => FOODS[n][0]).join(", ")
+        : "표시된 알레르기 품목이 없어요.";
     }
 
     async function loadMeal(date) {
       const requestId = ++latestRequest;
-      clearMeal();
+      menuList.replaceChildren();
+      calorieText.textContent = "";
+      allergyText.textContent = "";
+      todayAllergens = [];
 
       if (!date) {
         statusText.textContent = "날짜를 선택해 주세요.";
         return;
       }
-
       statusText.textContent = "급식을 불러오는 중...";
 
       const params = new URLSearchParams({
@@ -120,19 +280,14 @@
         const response = await fetch(`${API_URL}?${params}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
-
         if (requestId !== latestRequest) return;
 
-        // 데이터가 없는 경우
         if (data.RESULT?.CODE === "INFO-200") {
           statusText.textContent = "이 날은 급식이 없어요.";
           return;
         }
-
         const rows = data.mealServiceDietInfo?.[1]?.row;
-        if (!rows?.length) {
-          throw new Error(data.RESULT?.MESSAGE || "알 수 없는 응답");
-        }
+        if (!rows?.length) throw new Error(data.RESULT?.MESSAGE || "알 수 없는 응답");
 
         showMeal(rows[0]);
         statusText.textContent = "";
@@ -144,7 +299,6 @@
     }
 
     dateInput.addEventListener("change", () => loadMeal(dateInput.value));
-
     dateInput.value = getTodayKST();
     loadMeal(dateInput.value);
   </script>
