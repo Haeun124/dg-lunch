@@ -10,7 +10,7 @@
       margin: 0;
       padding: 24px 16px 360px;
       font-family: system-ui, sans-serif;
-      background: linear-gradient(#dcefff, #fff4e6);
+      background: linear-gradient(180deg, #cde7ff 0%, #eef6ff 55%, #fff5eb 100%);
       background-attachment: fixed;
       color: #222;
     }
@@ -26,16 +26,17 @@
       max-width: 420px;
       margin: 0 auto;
       padding: 24px;
-      background: rgba(255, 255, 255, 0.9);
-      border-radius: 16px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.1);
     }
     h1 { margin-top: 0; font-size: 1.4rem; text-align: center; }
     label { display: block; margin-bottom: 6px; font-weight: bold; }
-    input { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #ccc; border-radius: 8px; }
-    #status { text-align: center; color: #666; }
+    input { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+    #status { text-align: center; color: #64748b; }
     #menu { padding: 0; list-style: none; }
-    #menu li { padding: 8px 0; border-bottom: 1px solid #eee; text-align: center; }
+    #menu li { padding: 8px 0; border-bottom: 1px solid #f1f5f9; text-align: center; }
     #calorie { text-align: right; font-weight: bold; color: #2563eb; }
     #allergy { font-size: 0.9rem; color: #b45309; }
   </style>
@@ -61,19 +62,16 @@
     const allergyText = document.getElementById("allergy");
 
     let latestRequest = 0;
-    let todayAllergens = []; // 오늘 급식에 든 알레르기 번호
+    let todayAllergens = [];
 
-    // ───────── 3D 모델: 공(ball) 여러 개를 조합 ─────────
     const ball = (x, y, z, r, color) => ({ x, y, z, r, color });
 
-    // 고리 모양으로 공 배치
     const ring = (n, radius, y, r, color) =>
       Array.from({ length: n }, (_, i) => {
         const a = (i / n) * Math.PI * 2;
         return ball(Math.cos(a) * radius, y, Math.sin(a) * radius, r, color);
       });
 
-    // 선을 따라 공 배치
     const line = (n, from, to, r, color) =>
       Array.from({ length: n }, (_, i) => {
         const t = i / (n - 1);
@@ -102,14 +100,58 @@
       19: ["잣", [ball(0,-.3,0,.5,"#f3dfac"), ball(0,.15,0,.38,"#f3dfac"), ball(0,.5,0,.24,"#f3dfac")]]
     };
 
-    // 직접 만든 캐릭터
+    // 귀여운 실루엣으로 업그레이드한 캐릭터들 (귀/뿔/발/새싹 포함)
     const BUDDIES = [
-      { name: "몽글이", body: [ball(0,0,0,.9,"#8fdcc2"), ball(-.6,-.4,0,.5,"#8fdcc2"), ball(.6,-.4,0,.5,"#8fdcc2"), ball(0,1,0,.14,"#4a9d5b"), ball(.22,1.15,0,.2,"#6cc476")] },
-      { name: "네모리", body: [-.45,.45].flatMap(x => [-.45,.45].flatMap(y => [-.3,.3].map(z => ball(x,y,z,.58,"#b7a1f0")))) },
-      { name: "뾰롱이", body: [ball(0,-.3,0,.9,"#ffae6b"), ball(0,.35,0,.65,"#ffae6b"), ball(0,.9,0,.35,"#ffae6b"), ball(0,1.4,0,.16,"#ffe066")] }
+      {
+        name: "몽글이",
+        cheek: "#ff8fab",
+        body: [
+          ball(0, -.05, 0, .95, "#9be7cf"),
+          ball(-.68, .55, .05, .36, "#9be7cf"),
+          ball(.68, .55, .05, .36, "#9be7cf"),
+          ball(-.45, -.82, .05, .28, "#7fd4b9"),
+          ball(.45, -.82, .05, .28, "#7fd4b9"),
+          ball(0, .96, 0, .14, "#4ea86d"),
+          ball(-.22, 1.15, 0, .2, "#74d18b"),
+          ball(.22, 1.15, 0, .2, "#74d18b")
+        ]
+      },
+      {
+        name: "네모리",
+        cheek: "#f497da",
+        body: [
+          ...[-.42, .42].flatMap(x => [-.42, .38].flatMap(y => [-.32, .32].map(z => ball(x, y, z, .56, "#c6b3ff")))),
+          ball(-.62, .88, 0, .32, "#b49eff"),
+          ball(.62, .88, 0, .32, "#b49eff"),
+          ball(-.42, -.85, 0, .26, "#a68ef5"),
+          ball(.42, -.85, 0, .26, "#a68ef5")
+        ]
+      },
+      {
+        name: "뾰롱이",
+        cheek: "#ff8577",
+        body: [
+          ball(0, -.42, 0, .88, "#ffba82"),
+          ball(0, .24, 0, .7, "#ffba82"),
+          ball(0, .82, 0, .42, "#ffca99"),
+          ball(0, 1.32, 0, .2, "#ffe66d"),
+          ball(-.58, -.78, 0, .27, "#f5a362"),
+          ball(.58, -.78, 0, .27, "#f5a362")
+        ]
+      }
     ];
 
-    // ───────── 그리기 ─────────
+    // 배경 눈송이 파티클
+    const snowflakes = Array.from({ length: 65 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.5 + Math.random() * 3.2,
+      speed: 0.03 + Math.random() * 0.06,
+      drift: 0.4 + Math.random() * 1.2,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.45 + Math.random() * 0.45
+    }));
+
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
 
@@ -122,62 +164,107 @@
     addEventListener("resize", resize);
     resize();
 
-    // 구의 입체감은 방사형 그라데이션으로 표현
     function drawSphere(x, y, r, color) {
       const g = ctx.createRadialGradient(x - r*.35, y - r*.35, r*.05, x, y, r);
       g.addColorStop(0, "#ffffff");
-      g.addColorStop(.3, color);
+      g.addColorStop(.32, color);
       g.addColorStop(1, color);
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(0,0,0,0.07)";
+      ctx.fillStyle = "rgba(0,0,0,0.06)";
       ctx.beginPath();
       ctx.arc(x, y, r, -.2, Math.PI * .8);
       ctx.fill();
     }
 
-    // Y축 회전 → 원근 투영 → 먼 것부터 그리기
     function drawModel(balls, cx, cy, size, angle) {
       const cos = Math.cos(angle), sin = Math.sin(angle);
       balls
         .map(b => ({ ...b, rx: b.x*cos + b.z*sin, rz: -b.x*sin + b.z*cos }))
         .sort((a, b) => b.rz - a.rz)
         .forEach(b => {
-          const p = 6 / (6 + b.rz); // 가까울수록 크게
+          const p = 6 / (6 + b.rz);
           drawSphere(cx + b.rx*size*p, cy - b.y*size*p, b.r*size*p, b.color);
         });
     }
 
-    function drawFace(cx, cy, s, crying, time) {
-      ctx.fillStyle = "#333";
-      ctx.strokeStyle = "#333";
-      ctx.lineWidth = Math.max(2, s * .07);
-      for (const side of [-1, 1]) {
-        const ex = cx + side*s*.38, ey = cy - s*.15;
+    function drawSnow(w, h, time) {
+      for (const f of snowflakes) {
+        const y = ((f.y + time * f.speed) % 1) * h;
+        const x = ((f.x + Math.sin(time * f.drift + f.phase) * 0.025) % 1 + 1) % 1 * w;
+        ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
         ctx.beginPath();
-        if (crying) { // > < 모양 눈
-          ctx.moveTo(ex + side*s*.13, ey - s*.12);
-          ctx.lineTo(ex - side*s*.08, ey);
-          ctx.lineTo(ex + side*s*.13, ey + s*.12);
+        ctx.arc(x, y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawFace(cx, cy, s, cheekColor, crying, time) {
+      // 볼터치
+      ctx.fillStyle = cheekColor;
+      ctx.globalAlpha = crying ? 0.55 : 0.35;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(cx + side * s * 0.5, cy + s * 0.14, s * 0.18, s * 0.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.strokeStyle = "#3a2d35";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(2.5, s * 0.085);
+
+      for (const side of [-1, 1]) {
+        const ex = cx + side * s * 0.34;
+        const ey = cy - s * 0.1;
+
+        if (crying) {
+          // 귀여운 울상 (> <) 눈
+          ctx.beginPath();
+          ctx.moveTo(ex + side * s * 0.14, ey - s * 0.14);
+          ctx.lineTo(ex - side * s * 0.09, ey);
+          ctx.lineTo(ex + side * s * 0.14, ey + s * 0.14);
           ctx.stroke();
-          // 흘러내리는 눈물방울
+
+          // 볼 타고 흐르는 눈물방울
           for (let i = 0; i < 3; i++) {
-            const t = (time*.9 + i/3) % 1;
-            drawSphere(ex + side*s*(.1 + t*.45), ey + s*(.15 + t*t*1.1), s*.12*(1 - t*.4), "#55b8ff");
+            const t = (time * 0.95 + i / 3) % 1;
+            const dropX = ex + side * s * (0.08 + t * 0.22);
+            const dropY = ey + s * (0.14 + t * t * 1.25);
+            const dropR = s * 0.13 * (1 - t * 0.35);
+            drawSphere(dropX, dropY, dropR, "#60c5ff");
           }
-          ctx.fillStyle = "#333";
         } else {
-          ctx.arc(ex, ey, s*.1, 0, Math.PI*2);
+          // 초롱초롱한 눈 + 하이라이트
+          ctx.fillStyle = "#3a2d35";
+          ctx.beginPath();
+          ctx.arc(ex, ey, s * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(ex - s * 0.045, ey - s * 0.05, s * 0.055, 0, Math.PI * 2);
           ctx.fill();
         }
       }
-      // 입 (먹는 동안 우물우물)
-      ctx.fillStyle = "#8b3048";
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + s*.2, s*.17, s*(.06 + Math.abs(Math.sin(time*7))*.12), 0, 0, Math.PI*2);
-      ctx.fill();
+
+      // 입
+      if (crying) {
+        ctx.fillStyle = "#ff6b8b";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + s * 0.26, s * 0.13, s * (0.08 + Math.abs(Math.sin(time * 9)) * 0.07), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#3a2d35";
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#e05a77";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + s * 0.2, s * 0.14, s * (0.05 + Math.abs(Math.sin(time * 7)) * 0.09), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     function animate(ms) {
@@ -185,33 +272,41 @@
       const w = innerWidth, h = innerHeight;
       const s = Math.min(w / 10, 70);
       ctx.clearRect(0, 0, w, h);
+
+      drawSnow(w, h, time);
+
       ctx.textAlign = "center";
       ctx.font = "bold 14px system-ui";
 
       BUDDIES.forEach((buddy, i) => {
         const cx = w * (i*2 + 1) / 6;
         const cy = h - s*1.9 + Math.sin(time*3 + i*2) * 5;
-        const cycle = (time / 4 + i / 3) % 1;           // 4초에 한 번 먹기
+        const cycle = (time / 4 + i / 3) % 1;
         const turn = Math.floor(time / 4 + i / 3);
         const hasFood = todayAllergens.length > 0;
         const crying = hasFood && cycle > .45;
 
-        drawModel(buddy.body, cx, cy, s, Math.sin(time + i) * .25);
-        drawFace(cx, cy, s, crying, time);
-        ctx.fillStyle = "#444";
+        drawModel(buddy.body, cx, cy, s, Math.sin(time + i) * .22);
+        drawFace(cx, cy, s, buddy.cheek, crying, time);
+
+        // 이름표 배지
+        ctx.fillStyle = "rgba(255,255,255,0.82)";
+        ctx.beginPath();
+        ctx.roundRect(cx - 34, h - 26, 68, 22, 11);
+        ctx.fill();
+        ctx.fillStyle = "#334155";
         ctx.fillText(buddy.name, cx, h - 10);
 
         if (!hasFood) return;
         const number = todayAllergens[(turn * 3 + i) % todayAllergens.length];
         const [name, model] = FOODS[number];
-        // 위에서 입으로 내려오고, 한 입씩 작아짐
         const move = Math.min(cycle / .45, 1);
         const left = cycle < .45 ? 1 : Math.max(0, 1 - Math.floor((cycle - .45) / .15 + 1) * .25);
         if (left > 0) {
           const fy = cy - s*2.7 + s*3.1*move;
           drawModel(model, cx, fy, s*.55*left, time*1.8);
           if (cycle < .3) {
-            ctx.fillStyle = "#444";
+            ctx.fillStyle = "#334155";
             ctx.fillText(name, cx, fy - s*.9);
           }
         }
@@ -220,7 +315,6 @@
     }
     requestAnimationFrame(animate);
 
-    // ───────── 급식 조회 ─────────
     function getTodayKST() {
       const parts = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
