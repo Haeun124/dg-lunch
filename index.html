@@ -8,9 +8,9 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 24px 16px 360px;
+      padding: 24px 16px 340px;
       font-family: system-ui, sans-serif;
-      background: linear-gradient(180deg, #cde7ff 0%, #eef6ff 55%, #fff5eb 100%);
+      background: linear-gradient(180deg, #d7ecff 0%, #f5f9ff 58%, #fff4e8 100%);
       background-attachment: fixed;
       color: #222;
     }
@@ -26,10 +26,10 @@
       max-width: 420px;
       margin: 0 auto;
       padding: 24px;
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.9);
       backdrop-filter: blur(8px);
       border-radius: 20px;
-      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.1);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.08);
     }
     h1 { margin-top: 0; font-size: 1.4rem; text-align: center; }
     label { display: block; margin-bottom: 6px; font-weight: bold; }
@@ -64,90 +64,40 @@
     let latestRequest = 0;
     let todayAllergens = [];
 
-    const ball = (x, y, z, r, color) => ({ x, y, z, r, color });
-
-    const ring = (n, radius, y, r, color) =>
-      Array.from({ length: n }, (_, i) => {
-        const a = (i / n) * Math.PI * 2;
-        return ball(Math.cos(a) * radius, y, Math.sin(a) * radius, r, color);
-      });
-
-    const line = (n, from, to, r, color) =>
-      Array.from({ length: n }, (_, i) => {
-        const t = i / (n - 1);
-        return ball(...from.map((v, k) => v + (to[k] - v) * t), r, color);
-      });
-
     const FOODS = {
-      1:  ["난류", [ball(0,0,0,.7,"#fff1d6"), ball(0,.35,0,.55,"#fff1d6")]],
-      2:  ["우유", [...line(5,[0,-.6,0],[0,.3,0],.5,"#f4f8ff"), ball(0,.75,0,.3,"#f4f8ff"), ball(0,1.05,0,.22,"#3b82f6")]],
-      3:  ["메밀", [ball(0,0,0,.45,"#8b6b4a"), ball(.5,.35,0,.32,"#a5825c"), ball(-.5,.2,.2,.35,"#6f5238"), ball(.1,-.55,-.2,.33,"#a5825c")]],
-      4:  ["땅콩", [ball(0,.4,0,.48,"#d9a55b"), ball(0,0,0,.34,"#d9a55b"), ball(0,-.45,0,.55,"#d9a55b")]],
-      5:  ["대두", [ball(-.45,-.2,0,.42,"#e8cf6a"), ball(.45,-.2,0,.42,"#e8cf6a"), ball(0,.4,0,.42,"#f2dc7e")]],
-      6:  ["밀", [...line(5,[0,-1,0],[0,.9,0],.12,"#c99a2e"), ...[0,.3,.6].flatMap(y => [ball(-.25,y,0,.22,"#f0c34e"), ball(.25,y+.1,0,.22,"#f0c34e")])]],
-      7:  ["고등어", [...line(7,[-.6,0,0],[.5,0,0],.34,"#5b7fa6"), ball(.75,0,0,.28,"#5b7fa6"), ball(-.95,.3,0,.18,"#38587c"), ball(-.95,-.3,0,.18,"#38587c"), ball(.82,.1,-.24,.07,"#111111")]],
-      8:  ["게", [ball(0,0,0,.6,"#ef5b3c"), ...[-1,1].flatMap(s => [ball(s*.85,.45,0,.27,"#ef5b3c"), ...line(3,[s*.6,-.2,0],[s*1,-.6,0],.12,"#d9452a")]), ball(-.2,.65,-.2,.11,"#222222"), ball(.2,.65,-.2,.11,"#222222")]],
-      9:  ["새우", Array.from({length:8}, (_, i) => ball(Math.cos(i*.6)*.65, Math.sin(i*.6)*.65, 0, .4-i*.035, i%2 ? "#ffb199" : "#ff7f5c"))],
-      10: ["돼지고기", [ball(0,0,0,.75,"#ffabb8"), ball(0,-.1,-.6,.34,"#ff8fa1"), ball(-.55,.6,0,.25,"#ff8fa1"), ball(.55,.6,0,.25,"#ff8fa1"), ball(-.12,-.1,-.93,.06,"#7a3342"), ball(.12,-.1,-.93,.06,"#7a3342")]],
-      11: ["복숭아", [ball(-.2,0,0,.65,"#ff9e8a"), ball(.2,0,0,.65,"#ffb59a"), ball(.15,.75,0,.18,"#5cae4a")]],
-      12: ["토마토", [ball(0,-.05,0,.75,"#e83b30"), ...ring(5,.25,.68,.13,"#3f9a3a")]],
-      13: ["아황산류", [...ring(6,.4,-.45,.28,"#c9b6e8"), ...line(4,[0,-.4,0],[0,.7,0],.25,"#b49be0"), ball(0,1,0,.2,"#7656a8")]],
-      14: ["호두", [ball(-.25,0,0,.6,"#a8743f"), ball(.25,0,0,.6,"#b9844c"), ...line(5,[0,-.45,-.55],[0,.45,-.55],.13,"#7d522b")]],
-      15: ["닭고기", [ball(.2,.25,0,.62,"#c9772e"), ball(-.2,-.2,0,.35,"#c9772e"), ...line(4,[-.4,-.4,0],[-.8,-.8,0],.13,"#fff3dc"), ball(-.95,-.75,0,.16,"#fff3dc"), ball(-.75,-.95,0,.16,"#fff3dc")]],
-      16: ["쇠고기", [...ring(8,.55,0,.35,"#a93f3f"), ball(0,0,0,.45,"#c65353"), ball(.2,0,-.4,.14,"#f6dede")]],
-      17: ["오징어", [ball(0,.55,0,.4,"#e9b7c8"), ball(0,.15,0,.45,"#e9b7c8"), ...[-.4,-.13,.13,.4].flatMap(x => line(4,[x*.7,-.2,0],[x*1.6,-1,0],.11,"#d991ab")), ball(-.17,.15,-.42,.08,"#222222"), ball(.17,.15,-.42,.08,"#222222")]],
-      18: ["조개류", [...Array.from({length:7}, (_, i) => line(4,[0,-.5,0],[Math.cos(.4+i*.39)*.95, Math.sin(.4+i*.39)*1.1-.4, 0],.18, i%2 ? "#f2c9a0" : "#e3a978")).flat()]],
-      19: ["잣", [ball(0,-.3,0,.5,"#f3dfac"), ball(0,.15,0,.38,"#f3dfac"), ball(0,.5,0,.24,"#f3dfac")]]
+      1:  "난류",
+      2:  "우유",
+      3:  "메밀",
+      4:  "땅콩",
+      5:  "대두",
+      6:  "밀",
+      7:  "고등어",
+      8:  "게",
+      9:  "새우",
+      10: "돼지고기",
+      11: "복숭아",
+      12: "토마토",
+      13: "아황산류",
+      14: "호두",
+      15: "닭고기",
+      16: "쇠고기",
+      17: "오징어",
+      18: "조개류",
+      19: "잣"
     };
 
-    // 귀여운 실루엣으로 업그레이드한 캐릭터들 (귀/뿔/발/새싹 포함)
     const BUDDIES = [
-      {
-        name: "몽글이",
-        cheek: "#ff8fab",
-        body: [
-          ball(0, -.05, 0, .95, "#9be7cf"),
-          ball(-.68, .55, .05, .36, "#9be7cf"),
-          ball(.68, .55, .05, .36, "#9be7cf"),
-          ball(-.45, -.82, .05, .28, "#7fd4b9"),
-          ball(.45, -.82, .05, .28, "#7fd4b9"),
-          ball(0, .96, 0, .14, "#4ea86d"),
-          ball(-.22, 1.15, 0, .2, "#74d18b"),
-          ball(.22, 1.15, 0, .2, "#74d18b")
-        ]
-      },
-      {
-        name: "네모리",
-        cheek: "#f497da",
-        body: [
-          ...[-.42, .42].flatMap(x => [-.42, .38].flatMap(y => [-.32, .32].map(z => ball(x, y, z, .56, "#c6b3ff")))),
-          ball(-.62, .88, 0, .32, "#b49eff"),
-          ball(.62, .88, 0, .32, "#b49eff"),
-          ball(-.42, -.85, 0, .26, "#a68ef5"),
-          ball(.42, -.85, 0, .26, "#a68ef5")
-        ]
-      },
-      {
-        name: "뾰롱이",
-        cheek: "#ff8577",
-        body: [
-          ball(0, -.42, 0, .88, "#ffba82"),
-          ball(0, .24, 0, .7, "#ffba82"),
-          ball(0, .82, 0, .42, "#ffca99"),
-          ball(0, 1.32, 0, .2, "#ffe66d"),
-          ball(-.58, -.78, 0, .27, "#f5a362"),
-          ball(.58, -.78, 0, .27, "#f5a362")
-        ]
-      }
+      { kind: "sprout", body: "#9be7cf", accent: "#4ea86d", cheek: "#ff8fab" },
+      { kind: "cat",    body: "#c6b3ff", accent: "#9b82f3", cheek: "#f497da" },
+      { kind: "star",   body: "#ffc48c", accent: "#ff8f6b", cheek: "#ff7a70" }
     ];
 
-    // 배경 눈송이 파티클
-    const snowflakes = Array.from({ length: 65 }, () => ({
+    const snowflakes = Array.from({ length: 60 }, () => ({
       x: Math.random(),
       y: Math.random(),
-      r: 1.5 + Math.random() * 3.2,
-      speed: 0.03 + Math.random() * 0.06,
-      drift: 0.4 + Math.random() * 1.2,
+      r: 1.6 + Math.random() * 3,
+      speed: 0.03 + Math.random() * 0.055,
+      drift: 0.4 + Math.random() * 1.1,
       phase: Math.random() * Math.PI * 2,
       alpha: 0.45 + Math.random() * 0.45
     }));
@@ -164,32 +114,6 @@
     addEventListener("resize", resize);
     resize();
 
-    function drawSphere(x, y, r, color) {
-      const g = ctx.createRadialGradient(x - r*.35, y - r*.35, r*.05, x, y, r);
-      g.addColorStop(0, "#ffffff");
-      g.addColorStop(.32, color);
-      g.addColorStop(1, color);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(0,0,0,0.06)";
-      ctx.beginPath();
-      ctx.arc(x, y, r, -.2, Math.PI * .8);
-      ctx.fill();
-    }
-
-    function drawModel(balls, cx, cy, size, angle) {
-      const cos = Math.cos(angle), sin = Math.sin(angle);
-      balls
-        .map(b => ({ ...b, rx: b.x*cos + b.z*sin, rz: -b.x*sin + b.z*cos }))
-        .sort((a, b) => b.rz - a.rz)
-        .forEach(b => {
-          const p = 6 / (6 + b.rz);
-          drawSphere(cx + b.rx*size*p, cy - b.y*size*p, b.r*size*p, b.color);
-        });
-    }
-
     function drawSnow(w, h, time) {
       for (const f of snowflakes) {
         const y = ((f.y + time * f.speed) % 1) * h;
@@ -201,200 +125,93 @@
       }
     }
 
-    function drawFace(cx, cy, s, cheekColor, crying, time) {
-      // 볼터치
-      ctx.fillStyle = cheekColor;
-      ctx.globalAlpha = crying ? 0.55 : 0.35;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(cx + side * s * 0.5, cy + s * 0.14, s * 0.18, s * 0.1, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
+    function drawTearDrop(x, y, r) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#5cc2ff";
       ctx.strokeStyle = "#3a2d35";
+      ctx.lineWidth = Math.max(1.8, r * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.2);
+      ctx.quadraticCurveTo(r * 0.95, 0, 0, r * 1.15);
+      ctx.quadraticCurveTo(-r * 0.95, 0, 0, -r * 1.2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-r * 0.25, r * 0.15, r * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawBuddy(buddy, cx, cy, s, crying, time) {
+      const tilt = Math.sin(time * 2.2 + cx) * 0.06;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#3a2d35";
+      ctx.lineWidth = Math.max(2.6, s * 0.065);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.lineWidth = Math.max(2.5, s * 0.085);
 
-      for (const side of [-1, 1]) {
-        const ex = cx + side * s * 0.34;
-        const ey = cy - s * 0.1;
-
-        if (crying) {
-          // 귀여운 울상 (> <) 눈
+      // 귀 / 새싹 실루엣
+      if (buddy.kind === "sprout") {
+        ctx.fillStyle = buddy.accent;
+        ctx.beginPath();
+        ctx.ellipse(-s * 0.22, -s * 0.95, s * 0.24, s * 0.13, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(s * 0.22, -s * 0.95, s * 0.24, s * 0.13, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (buddy.kind === "cat") {
+        ctx.fillStyle = buddy.body;
+        for (const side of [-1, 1]) {
           ctx.beginPath();
-          ctx.moveTo(ex + side * s * 0.14, ey - s * 0.14);
-          ctx.lineTo(ex - side * s * 0.09, ey);
-          ctx.lineTo(ex + side * s * 0.14, ey + s * 0.14);
+          ctx.moveTo(side * s * 0.25, -s * 0.55);
+          ctx.lineTo(side * s * 0.62, -s * 1.05);
+          ctx.lineTo(side * s * 0.72, -s * 0.35);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = "#ffe066";
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 1.15);
+        ctx.lineTo(s * 0.22, -s * 0.75);
+        ctx.lineTo(-s * 0.22, -s * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 깔끔한 몸통
+      ctx.fillStyle = buddy.body;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, s * 0.88, s * 0.78, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 볼터치
+      ctx.fillStyle = buddy.cheek;
+      ctx.globalAlpha = crying ? 0.6 : 0.38;
+      ctx.beginPath();
+      ctx.ellipse(-s * 0.48, s * 0.14, s * 0.17, s * 0.1, 0, 0, Math.PI * 2);
+      ctx.ellipse(s * 0.48, s * 0.14, s * 0.17, s * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // 눈 & 눈물
+      for (const side of [-1, 1]) {
+        const ex = side * s * 0.31;
+        const ey = -s * 0.08;
+        if (crying) {
+          ctx.beginPath();
+          ctx.moveTo(ex + side * s * 0.13, ey - s * 0.13);
+          ctx.lineTo(ex - side * s * 0.08, ey);
+          ctx.lineTo(ex + side * s * 0.13, ey + s * 0.13);
           ctx.stroke();
 
-          // 볼 타고 흐르는 눈물방울
-          for (let i = 0; i < 3; i++) {
-            const t = (time * 0.95 + i / 3) % 1;
-            const dropX = ex + side * s * (0.08 + t * 0.22);
-            const dropY = ey + s * (0.14 + t * t * 1.25);
-            const dropR = s * 0.13 * (1 - t * 0.35);
-            drawSphere(dropX, dropY, dropR, "#60c5ff");
-          }
-        } else {
-          // 초롱초롱한 눈 + 하이라이트
-          ctx.fillStyle = "#3a2d35";
-          ctx.beginPath();
-          ctx.arc(ex, ey, s * 0.14, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath();
-          ctx.arc(ex - s * 0.045, ey - s * 0.05, s * 0.055, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // 입
-      if (crying) {
-        ctx.fillStyle = "#ff6b8b";
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + s * 0.26, s * 0.13, s * (0.08 + Math.abs(Math.sin(time * 9)) * 0.07), 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#3a2d35";
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = "#e05a77";
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + s * 0.2, s * 0.14, s * (0.05 + Math.abs(Math.sin(time * 7)) * 0.09), 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    function animate(ms) {
-      const time = ms / 1000;
-      const w = innerWidth, h = innerHeight;
-      const s = Math.min(w / 10, 70);
-      ctx.clearRect(0, 0, w, h);
-
-      drawSnow(w, h, time);
-
-      ctx.textAlign = "center";
-      ctx.font = "bold 14px system-ui";
-
-      BUDDIES.forEach((buddy, i) => {
-        const cx = w * (i*2 + 1) / 6;
-        const cy = h - s*1.9 + Math.sin(time*3 + i*2) * 5;
-        const cycle = (time / 4 + i / 3) % 1;
-        const turn = Math.floor(time / 4 + i / 3);
-        const hasFood = todayAllergens.length > 0;
-        const crying = hasFood && cycle > .45;
-
-        drawModel(buddy.body, cx, cy, s, Math.sin(time + i) * .22);
-        drawFace(cx, cy, s, buddy.cheek, crying, time);
-
-        // 이름표 배지
-        ctx.fillStyle = "rgba(255,255,255,0.82)";
-        ctx.beginPath();
-        ctx.roundRect(cx - 34, h - 26, 68, 22, 11);
-        ctx.fill();
-        ctx.fillStyle = "#334155";
-        ctx.fillText(buddy.name, cx, h - 10);
-
-        if (!hasFood) return;
-        const number = todayAllergens[(turn * 3 + i) % todayAllergens.length];
-        const [name, model] = FOODS[number];
-        const move = Math.min(cycle / .45, 1);
-        const left = cycle < .45 ? 1 : Math.max(0, 1 - Math.floor((cycle - .45) / .15 + 1) * .25);
-        if (left > 0) {
-          const fy = cy - s*2.7 + s*3.1*move;
-          drawModel(model, cx, fy, s*.55*left, time*1.8);
-          if (cycle < .3) {
-            ctx.fillStyle = "#334155";
-            ctx.fillText(name, cx, fy - s*.9);
-          }
-        }
-      });
-      requestAnimationFrame(animate);
-    }
-    requestAnimationFrame(animate);
-
-    function getTodayKST() {
-      const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
-      }).formatToParts(new Date());
-      const get = (type) => parts.find((p) => p.type === type).value;
-      return `${get("year")}-${get("month")}-${get("day")}`;
-    }
-
-    const ALLERGY_PATTERN = /\(\s*\d[\d.\s]*\)/g;
-
-    function findAllergens(text) {
-      const numbers = (text.match(ALLERGY_PATTERN) || [])
-        .flatMap(group => group.match(/\d+/g).map(Number))
-        .filter(n => FOODS[n]);
-      return [...new Set(numbers)].sort((a, b) => a - b);
-    }
-
-    function showMeal(row) {
-      const dishes = row.DDISH_NM
-        .split(/<br\s*\/?>/i)
-        .map(name => name.replace(ALLERGY_PATTERN, "").trim())
-        .filter(Boolean);
-      for (const dish of dishes) {
-        const li = document.createElement("li");
-        li.textContent = dish;
-        menuList.appendChild(li);
-      }
-      calorieText.textContent = row.CAL_INFO ? `칼로리: ${row.CAL_INFO}` : "";
-      todayAllergens = findAllergens(row.DDISH_NM);
-      allergyText.textContent = todayAllergens.length
-        ? "⚠️ 알레르기 품목: " + todayAllergens.map(n => FOODS[n][0]).join(", ")
-        : "표시된 알레르기 품목이 없어요.";
-    }
-
-    async function loadMeal(date) {
-      const requestId = ++latestRequest;
-      menuList.replaceChildren();
-      calorieText.textContent = "";
-      allergyText.textContent = "";
-      todayAllergens = [];
-
-      if (!date) {
-        statusText.textContent = "날짜를 선택해 주세요.";
-        return;
-      }
-      statusText.textContent = "급식을 불러오는 중...";
-
-      const params = new URLSearchParams({
-        Type: "json",
-        ATPT_OFCDC_SC_CODE: "B10",
-        SD_SCHUL_CODE: "7010073",
-        MMEAL_SC_CODE: "2",
-        MLSV_YMD: date.replaceAll("-", "")
-      });
-
-      try {
-        const response = await fetch(`${API_URL}?${params}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        if (requestId !== latestRequest) return;
-
-        if (data.RESULT?.CODE === "INFO-200") {
-          statusText.textContent = "이 날은 급식이 없어요.";
-          return;
-        }
-        const rows = data.mealServiceDietInfo?.[1]?.row;
-        if (!rows?.length) throw new Error(data.RESULT?.MESSAGE || "알 수 없는 응답");
-
-        showMeal(rows[0]);
-        statusText.textContent = "";
-      } catch (error) {
-        if (requestId !== latestRequest) return;
-        console.error(error);
-        statusText.textContent = "급식 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
-      }
-    }
-
-    dateInput.addEventListener("change", () => loadMeal(dateInput.value));
-    dateInput.value = getTodayKST();
-    loadMeal(dateInput.value);
-  </script>
-</body>
-</html>
+          for (let i = 0; i < 2; i++) {
+            const t = (time * 0.9 + i * 0.5) % 1;
+            drawTearDrop(ex + side * s * 0.08, ey + s * (0.2 + t * 0.95), s * 0.13 * (1 -
