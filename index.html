@@ -53,7 +53,7 @@
       border-color: #fff;
       font-weight: bold;
     }
-    #info { color: #cbd5e1; margin: 0 0 12px; }
+    #info { color: #cbd5e1; margin: 0 0 12px; font-size: 14px; }
     .row {
       display: flex;
       justify-content: space-between;
@@ -158,14 +158,14 @@
     const NEIS_TIMETABLE = "https://open.neis.go.kr/hub/hisTimetable";
     const DAY = 24 * 60 * 60 * 1000;
     const DAYS = ["월", "화", "수", "목", "금"];
-    const EXCLUDE_WORDS = ["기말", "중간", "고사", "지필", "시험", "휴업", "방학", "행사", "모의"];
+    const EXAM_WORDS = ["기말", "중간", "고사", "지필"];
     const ymd = date => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }).replaceAll("-", "");
 
-    // 시험·행사 주간을 건너뛰고 정상 수업(월~금)이 있는 가장 최근 주를 찾는다
+    // 최근 12주를 한 번에 훑어서 요일별로 '정상 수업이 가장 많았던 날'의 시간표를 모은다
     async function getWeekTimetable() {
-      let fallback = null;
+      const bestByDay = { "월": [], "화": [], "수": [], "목": [], "금": [] };
 
-      for (let week = 0; week < 15; week++) {
+      for (let week = 0; week < 12; week++) {
         const base = new Date(Date.now() - 7 * week * DAY);
         const dayOfWeek = base.getDay();
         const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
@@ -184,44 +184,45 @@
           TI_TO_YMD: ymd(fri),
         });
 
-        const data = await (await fetch(NEIS_TIMETABLE + "?" + params)).json();
-        if (!data.hisTimetable) continue;
+        try {
+          const data = await (await fetch(NEIS_TIMETABLE + "?" + params)).json();
+          if (!data.hisTimetable) continue;
 
-        const rows = data.hisTimetable[1].row;
-        const byDay = { "월": [], "화": [], "수": [], "목": [], "금": [] };
-        let hasExam = false;
+          const rows = data.hisTimetable[1].row;
+          const byDay = { "월": [], "화": [], "수": [], "목": [], "금": [] };
 
-        for (const row of rows) {
-          const subject = row.ITRT_CNTNT.trim();
-          if (EXCLUDE_WORDS.some(w => subject.includes(w))) {
-            hasExam = true;
+          for (const row of rows) {
+            const subject = (row.ITRT_CNTNT || "").trim();
+            if (!subject || EXAM_WORDS.some(w => subject.includes(w))) continue;
+
+            const d = new Date(
+              Number(row.ALL_TI_YMD.slice(0, 4)),
+              Number(row.ALL_TI_YMD.slice(4, 6)) - 1,
+              Number(row.ALL_TI_YMD.slice(6, 8))
+            );
+            const dayName = DAYS[d.getDay() - 1];
+            if (dayName) {
+              byDay[dayName].push({ perio: Number(row.PERIO), subject });
+            }
           }
-          const d = new Date(
-            Number(row.ALL_TI_YMD.slice(0, 4)),
-            Number(row.ALL_TI_YMD.slice(4, 6)) - 1,
-            Number(row.ALL_TI_YMD.slice(6, 8))
-          );
-          const dayName = DAYS[d.getDay() - 1];
-          if (dayName) {
-            byDay[dayName].push({
-              perio: Number(row.PERIO),
-              subject
-            });
+
+          for (const key of DAYS) {
+            byDay[key].sort((a, b) => a.perio - b.perio);
+            if (byDay[key].length > bestByDay[key].length) {
+              bestByDay[key] = byDay[key];
+            }
           }
+
+          // 월~금 모두 4교시 이상 채워졌으면 바로 종료 (속도 향상)
+          if (DAYS.every(key => bestByDay[key].length >= 4)) {
+            return bestByDay;
+          }
+        } catch (e) {
+          continue;
         }
-
-        for (const key of DAYS) {
-          byDay[key].sort((a, b) => a.perio - b.perio);
-        }
-
-        // 정상 수업 요일(4교시 이상)이 5일 모두 있고 시험/행사 단어가 없는 주 선택
-        const fullDays = DAYS.filter(key => byDay[key].length >= 4).length;
-        if (!hasExam && fullDays === 5) return byDay;
-
-        // 혹시 5일이 다 채워진 주가 없으면 가장 수업이 많은 정상 주를 백업으로 보관
-        if (!hasExam && fullDays >= 3 && !fallback) fallback = byDay;
       }
-      return fallback;
+
+      return DAYS.some(key => bestByDay[key].length > 0) ? bestByDay : null;
     }
 
     let weekData = null;
@@ -299,7 +300,7 @@
     getWeekTimetable().then(data => {
       const info = document.getElementById("info");
       if (!data) {
-        info.textContent = "정상 수업 시간표를 찾지 못했습니다.";
+        info.textContent = "시간표를 찾지 못했습니다. (학교 시간표 미등록 기간)";
         return;
       }
       weekData = data;
