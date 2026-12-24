@@ -158,8 +158,10 @@
     const NEIS_TIMETABLE = "https://open.neis.go.kr/hub/hisTimetable";
     const DAY = 24 * 60 * 60 * 1000;
     const DAYS = ["월", "화", "수", "목", "금"];
+    const EXCLUDE_WORDS = ["기말", "중간", "고사", "지필", "시험", "휴업", "방학", "행사", "모의"];
     const ymd = date => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }).replaceAll("-", "");
 
+    // 시험·행사 주간을 건너뛰고 정상 수업(월~금)이 있는 가장 최근 주를 찾는다
     async function getWeekTimetable() {
       let fallback = null;
 
@@ -187,8 +189,13 @@
 
         const rows = data.hisTimetable[1].row;
         const byDay = { "월": [], "화": [], "수": [], "목": [], "금": [] };
+        let hasExam = false;
 
         for (const row of rows) {
+          const subject = row.ITRT_CNTNT.trim();
+          if (EXCLUDE_WORDS.some(w => subject.includes(w))) {
+            hasExam = true;
+          }
           const d = new Date(
             Number(row.ALL_TI_YMD.slice(0, 4)),
             Number(row.ALL_TI_YMD.slice(4, 6)) - 1,
@@ -198,7 +205,7 @@
           if (dayName) {
             byDay[dayName].push({
               perio: Number(row.PERIO),
-              subject: row.ITRT_CNTNT.trim()
+              subject
             });
           }
         }
@@ -207,9 +214,12 @@
           byDay[key].sort((a, b) => a.perio - b.perio);
         }
 
-        const filledDays = DAYS.filter(key => byDay[key].length > 0).length;
-        if (filledDays === 5) return byDay;
-        if (!fallback && filledDays > 0) fallback = byDay;
+        // 정상 수업 요일(4교시 이상)이 5일 모두 있고 시험/행사 단어가 없는 주 선택
+        const fullDays = DAYS.filter(key => byDay[key].length >= 4).length;
+        if (!hasExam && fullDays === 5) return byDay;
+
+        // 혹시 5일이 다 채워진 주가 없으면 가장 수업이 많은 정상 주를 백업으로 보관
+        if (!hasExam && fullDays >= 3 && !fallback) fallback = byDay;
       }
       return fallback;
     }
@@ -289,7 +299,7 @@
     getWeekTimetable().then(data => {
       const info = document.getElementById("info");
       if (!data) {
-        info.textContent = "시간표를 찾지 못했습니다.";
+        info.textContent = "정상 수업 시간표를 찾지 못했습니다.";
         return;
       }
       weekData = data;
