@@ -3,25 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>두근두근 급식실</title>
+  <title>당곡고 1-1 과목 선호도</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 600px; margin: 24px auto; padding: 0 16px; }
-    .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
-    button { font-size: 16px; padding: 6px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab { flex: 1; font-size: 16px; padding: 8px 0; border-radius: 8px; border: 1px solid #ccc; background: #f9f9f9; cursor: pointer; }
+    .tab.active { background: #222; color: #fff; border-color: #222; font-weight: bold; }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+    .period { color: #666; font-size: 14px; margin-right: 8px; }
+    button.heart { font-size: 16px; padding: 6px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
   </style>
 </head>
 <body>
-  <h1>두근두근 급식실</h1>
-  <p id="info">오늘 메뉴를 불러오는 중…</p>
-  <div id="menus"></div>
+  <h1>당곡고 1-1 과목 선호도</h1>
+  <div class="tabs" id="tabs"></div>
+  <p id="info">시간표를 불러오는 중…</p>
+  <div id="subjects"></div>
 
   <script>
     // 구글 시트 웹 앱 주소 (이 파일은 누구나 볼 수 있으니 이름이나 학번은 저장하지 않는다)
     const SHEET_URL = "https://script.google.com/macros/s/AKfycbwzjjztdXvqLF2nRNSaeDWzAKGJV8AM4hgqhs9RrtDv2grrkmnCn7EjcnhauQHWUaTE/exec";
 
     // 시트와 주고받는 함수. 연결하지 못하면 화면 맨 위에 빨간 글씨로 알려 준다
-    //   저장: await callSheet({ date: 급식 날짜 여덟 자리, menu: 메뉴 이름 })
-    //   읽기: (await callSheet({ date: 급식 날짜 여덟 자리 })).counts  →  { 메뉴 이름: 하트 수 }
+    //   저장: await callSheet({ date: 요일 구분값, menu: 과목 이름 })
+    //   읽기: (await callSheet({ date: 요일 구분값 })).counts  →  { 과목 이름: 하트 수 }
     async function callSheet(values) {
       const notice = document.getElementById("sheetNotice") || document.createElement("p");
       notice.id = "sheetNotice";
@@ -39,50 +44,100 @@
       return { counts: {}, ...result };
     }
 
-    const NEIS = "https://open.neis.go.kr/hub/mealServiceDietInfo";
+    const NEIS_TIMETABLE = "https://open.neis.go.kr/hub/hisTimetable";
     const DAY = 24 * 60 * 60 * 1000;
+    const DAYS = ["월", "화", "수", "목", "금"];
     const ymd = date => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }).replaceAll("-", "");
 
-    // 오늘 급식을 찾는다. 오늘 급식이 없으면(주말 · 방학) 1주씩 거슬러 올라가 가장 최근 급식을 찾는다
-    async function getMeal() {
+    // 이번 주(또는 가장 최근 수업이 있는 주)의 월~금 날짜를 찾아 시간표를 불러온다
+    async function getWeekTimetable() {
       for (let week = 0; week < 15; week++) {
-        const end = new Date(Date.now() - 7 * week * DAY);
+        const base = new Date(Date.now() - 7 * week * DAY);
+        const dayOfWeek = base.getDay(); // 0(일) ~ 6(토)
+        const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+        const mon = new Date(base.getTime() + diffToMon * DAY);
+        const fri = new Date(mon.getTime() + 4 * DAY);
+
         const params = new URLSearchParams({
-          Type: "json", ATPT_OFCDC_SC_CODE: "B10", SD_SCHUL_CODE: "7010073", MMEAL_SC_CODE: "2",
-          MLSV_FROM_YMD: ymd(new Date(end.getTime() - 6 * DAY)), MLSV_TO_YMD: ymd(end),
+          Type: "json",
+          ATPT_OFCDC_SC_CODE: "B10",
+          SD_SCHUL_CODE: "7010073",
+          GRADE: "1",
+          CLASS_NM: "1",
+          TI_FROM_YMD: ymd(mon),
+          TI_TO_YMD: ymd(fri),
         });
-        const data = await (await fetch(NEIS + "?" + params)).json();
-        if (!data.mealServiceDietInfo) continue;                // 이 주에는 급식이 없다
-        const row = data.mealServiceDietInfo[1].row.at(-1);     // 날짜순으로 오므로 마지막 줄이 가장 최근
-        // 메뉴는 <br/>로 이어져 온다. 나누고, 뒤의 (알레르기 번호)를 지운다
-        const menus = row.DDISH_NM.split("<br/>").map(item => item.replace(/\([0-9.\s]*\)/g, "").trim()).filter(item => item);
-        return { day: row.MLSV_YMD, menus: menus };
+
+        const data = await (await fetch(NEIS_TIMETABLE + "?" + params)).json();
+        if (!data.hisTimetable) continue; // 이 주에는 시간표가 없다(방학 등)
+
+        const rows = data.hisTimetable[1].row;
+        const byDay = { "월": [], "화": [], "수": [], "목": [], "금": [] };
+
+        for (const row of rows) {
+          const d = new Date(
+            Number(row.ALL_TI_YMD.slice(0, 4)),
+            Number(row.ALL_TI_YMD.slice(4, 6)) - 1,
+            Number(row.ALL_TI_YMD.slice(6, 8))
+          );
+          const dayName = DAYS[d.getDay() - 1];
+          if (dayName) {
+            byDay[dayName].push({
+              perio: Number(row.PERIO),
+              subject: row.ITRT_CNTNT.trim()
+            });
+          }
+        }
+
+        // 교시 순으로 정렬
+        for (const key of DAYS) {
+          byDay[key].sort((a, b) => a.perio - b.perio);
+        }
+
+        return byDay;
       }
       return null;
     }
 
-    // 화면에 보일 안내: 오늘 급식이 아니면 며칠 급식인지 알려 준다
-    function label(day) {
-      const date = `${Number(day.slice(4, 6))}월 ${Number(day.slice(6, 8))}일`;
-      return day === ymd(new Date()) ? `오늘(${date}) 점심입니다.` : `오늘은 급식이 없어 최근 급식(${date})을 보여 줍니다.`;
+    let weekData = null;
+    let currentDay = "월";
+    let hearts = {};
+
+    // 요일 탭 버튼 만들기
+    function renderTabs() {
+      const tabs = document.getElementById("tabs");
+      tabs.innerHTML = "";
+      for (const d of DAYS) {
+        const btn = document.createElement("button");
+        btn.className = "tab" + (d === currentDay ? " active" : "");
+        btn.textContent = d;
+        btn.onclick = () => selectDay(d);
+        tabs.append(btn);
+      }
     }
 
-    let hearts = {};   // 시트에서 읽어온 메뉴별 하트 수
-
-    function draw(day, menus) {
-      const box = document.getElementById("menus");
+    // 과목 목록과 하트 버튼 그리기
+    function draw(dayKey, subjects) {
+      const box = document.getElementById("subjects");
       box.innerHTML = "";
-      for (const menu of menus) {
+      if (!subjects || subjects.length === 0) {
+        box.innerHTML = `<p style="color:#666;">${dayKey}요일 시간표 정보가 없습니다.</p>`;
+        return;
+      }
+
+      for (const item of subjects) {
         const row = document.createElement("div");
         row.className = "row";
-        row.innerHTML = `<span>${menu}</span>`;
+        row.innerHTML = `<span><span class="period">${item.perio}교시</span>${item.subject}</span>`;
+
         const button = document.createElement("button");
-        button.textContent = `❤️ ${hearts[menu] || 0}`;
+        button.className = "heart";
+        button.textContent = `❤️ ${hearts[item.subject] || 0}`;
         button.onclick = async () => {
-          const result = await callSheet({ date: day, menu: menu });
+          const result = await callSheet({ date: `1-1_${dayKey}`, menu: item.subject });
           if (result.ok) {
             hearts = result.counts;
-            draw(day, menus);
+            draw(dayKey, subjects);
           }
         };
         row.append(button);
@@ -90,13 +145,31 @@
       }
     }
 
-    getMeal().then(async meal => {
+    // 요일 선택 시 시트에서 해당 요일 하트 수를 불러와 그리기
+    async function selectDay(day) {
+      currentDay = day;
+      renderTabs();
       const info = document.getElementById("info");
-      if (!meal) { info.textContent = "급식을 찾지 못했습니다."; return; }
-      info.textContent = label(meal.day) + " 좋아하는 메뉴에 하트를 눌러 주세요.";
-      hearts = (await callSheet({ date: meal.day })).counts;
-      draw(meal.day, meal.menus);
-    }).catch(() => { document.getElementById("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요."; });
+      info.textContent = `${day}요일 좋아하는 과목에 하트를 눌러 주세요.`;
+      hearts = (await callSheet({ date: `1-1_${day}` })).counts;
+      draw(day, weekData[day]);
+    }
+
+    // 처음 실행
+    getWeekTimetable().then(data => {
+      const info = document.getElementById("info");
+      if (!data) {
+        info.textContent = "시간표를 찾지 못했습니다.";
+        return;
+      }
+      weekData = data;
+      // 오늘 요일이 평일이면 오늘 요일 탭을 기본으로 열기
+      const todayIdx = new Date().getDay();
+      const initialDay = (todayIdx >= 1 && todayIdx <= 5) ? DAYS[todayIdx - 1] : "월";
+      selectDay(initialDay);
+    }).catch(() => {
+      document.getElementById("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요.";
+    });
   </script>
 </body>
 </html>
