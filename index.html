@@ -11,7 +11,8 @@
     .tab.active { background: #222; color: #fff; border-color: #222; font-weight: bold; }
     .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
     .period { color: #666; font-size: 14px; margin-right: 8px; }
-    button.heart { font-size: 16px; padding: 6px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+    button.heart { font-size: 16px; padding: 6px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; transition: transform 0.1s; }
+    button.heart:active { transform: scale(0.95); }
   </style>
 </head>
 <body>
@@ -101,7 +102,7 @@
 
     let weekData = null;
     let currentDay = "월";
-    let hearts = {};
+    const heartsCache = {}; // 요일별 하트 수를 기억해 두는 캐시
 
     // 요일 탭 버튼 만들기
     function renderTabs() {
@@ -125,6 +126,8 @@
         return;
       }
 
+      const dayHearts = heartsCache[dayKey] || {};
+
       for (const item of subjects) {
         const row = document.createElement("div");
         row.className = "row";
@@ -132,12 +135,23 @@
 
         const button = document.createElement("button");
         button.className = "heart";
-        button.textContent = `❤️ ${hearts[item.subject] || 0}`;
+        button.textContent = `❤️ ${dayHearts[item.subject] || 0}`;
         button.onclick = async () => {
+          // 1. 시트 응답을 기다리지 않고 화면에 먼저 +1 반영 (낙관적 업데이트)
+          const prevCount = dayHearts[item.subject] || 0;
+          dayHearts[item.subject] = prevCount + 1;
+          heartsCache[dayKey] = dayHearts;
+          button.textContent = `❤️ ${dayHearts[item.subject]}`;
+
+          // 2. 뒤에서 구글 시트에 저장하고 최신 값으로 맞추기
           const result = await callSheet({ date: `1-1_${dayKey}`, menu: item.subject });
           if (result.ok) {
-            hearts = result.counts;
+            heartsCache[dayKey] = result.counts;
             draw(dayKey, subjects);
+          } else {
+            // 실패하면 원래 숫자로 복구
+            dayHearts[item.subject] = prevCount;
+            button.textContent = `❤️ ${prevCount}`;
           }
         };
         row.append(button);
@@ -145,14 +159,26 @@
       }
     }
 
-    // 요일 선택 시 시트에서 해당 요일 하트 수를 불러와 그리기
+    // 요일 선택 시 캐시가 있으면 즉시 보여주고, 없을 때만 시트에서 불러오기
     async function selectDay(day) {
       currentDay = day;
       renderTabs();
       const info = document.getElementById("info");
       info.textContent = `${day}요일 좋아하는 과목에 하트를 눌러 주세요.`;
-      hearts = (await callSheet({ date: `1-1_${day}` })).counts;
+
+      // 이미 불러온 적이 있으면 기다리지 않고 바로 그리기
+      if (heartsCache[day]) {
+        draw(day, weekData[day]);
+        return;
+      }
+
+      // 처음 여는 요일이면 과목 목록을 먼저 보여주고, 하트 수는 불러오는 대로 채우기
       draw(day, weekData[day]);
+      const result = await callSheet({ date: `1-1_${day}` });
+      if (result.ok) {
+        heartsCache[day] = result.counts;
+        if (currentDay === day) draw(day, weekData[day]);
+      }
     }
 
     // 처음 실행
