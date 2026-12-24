@@ -5,35 +5,145 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>당곡고 1-1 과목 선호도</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 24px auto; padding: 0 16px; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, sans-serif;
+      color: #f1f5f9;
+      background: linear-gradient(to bottom, #020617, #0f172a, #1e293b);
+      padding: 24px 16px;
+    }
+    canvas#snow {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 600px;
+      margin: 0 auto;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 24px 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 16px; font-size: 24px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-    .tab { flex: 1; font-size: 16px; padding: 8px 0; border-radius: 8px; border: 1px solid #ccc; background: #f9f9f9; cursor: pointer; }
-    .tab.active { background: #222; color: #fff; border-color: #222; font-weight: bold; }
-    .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
-    .period { color: #666; font-size: 14px; margin-right: 8px; }
-    button.heart { font-size: 16px; padding: 6px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; transition: transform 0.1s; }
+    .tab {
+      flex: 1;
+      font-size: 16px;
+      padding: 8px 0;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: #fff;
+      color: #0f172a;
+      border-color: #fff;
+      font-weight: bold;
+    }
+    #info { color: #cbd5e1; margin: 0 0 12px; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .period { color: #94a3b8; font-size: 14px; margin-right: 8px; }
+    button.heart {
+      font-size: 16px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
     button.heart:active { transform: scale(0.95); }
   </style>
 </head>
 <body>
-  <h1>당곡고 1-1 과목 선호도</h1>
-  <div class="tabs" id="tabs"></div>
-  <p id="info">시간표를 불러오는 중…</p>
-  <div id="subjects"></div>
+  <canvas id="snow"></canvas>
+
+  <div class="container">
+    <h1>당곡고 1-1 과목 선호도</h1>
+    <div class="tabs" id="tabs"></div>
+    <p id="info">시간표를 불러오는 중…</p>
+    <div id="subjects"></div>
+  </div>
 
   <script>
-    // 구글 시트 웹 앱 주소 (이 파일은 누구나 볼 수 있으니 이름이나 학번은 저장하지 않는다)
+    // 어두운 배경에 눈 내리는 애니메이션
+    const canvas = document.getElementById("snow");
+    const ctx = canvas.getContext("2d");
+    let width, height;
+    const snowflakes = [];
+    const SNOW_COUNT = 160;
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function createSnowflake(initial = false) {
+      return {
+        x: Math.random() * width,
+        y: initial ? Math.random() * height : -10,
+        radius: Math.random() * 3.2 + 1.2,
+        speedY: Math.random() * 1.8 + 0.6,
+        speedX: Math.random() * 0.5 - 0.25,
+        drift: Math.random() * Math.PI * 2,
+        driftSpeed: Math.random() * 0.02 + 0.01,
+        opacity: Math.random() * 0.5 + 0.5
+      };
+    }
+
+    for (let i = 0; i < SNOW_COUNT; i++) snowflakes.push(createSnowflake(true));
+
+    function updateSnow() {
+      ctx.clearRect(0, 0, width, height);
+      for (let i = 0; i < snowflakes.length; i++) {
+        const f = snowflakes[i];
+        f.y += f.speedY;
+        f.drift += f.driftSpeed;
+        f.x += f.speedX + Math.sin(f.drift) * 0.5;
+        if (f.y > height + 10) snowflakes[i] = createSnowflake(false);
+        if (f.x > width + 10) f.x = -10;
+        if (f.x < -10) f.x = width + 10;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+        ctx.fill();
+      }
+      requestAnimationFrame(updateSnow);
+    }
+    updateSnow();
+
+    // 구글 시트 웹 앱 주소
     const SHEET_URL = "https://script.google.com/macros/s/AKfycbwzjjztdXvqLF2nRNSaeDWzAKGJV8AM4hgqhs9RrtDv2grrkmnCn7EjcnhauQHWUaTE/exec";
 
-    // 시트와 주고받는 함수. 연결하지 못하면 화면 맨 위에 빨간 글씨로 알려 준다
-    //   저장: await callSheet({ date: 요일 구분값, menu: 과목 이름 })
-    //   읽기: (await callSheet({ date: 요일 구분값 })).counts  →  { 과목 이름: 하트 수 }
+    // 시트와 주고받는 함수 (수정 금지)
     async function callSheet(values) {
       const notice = document.getElementById("sheetNotice") || document.createElement("p");
       notice.id = "sheetNotice";
-      notice.style = "color: #c00; background: #fff; position: sticky; top: 0; margin: 0;";
+      notice.style = "color: #c00; background: #fff; position: sticky; top: 0; margin: 0; z-index: 10;";
       document.body.prepend(notice);
-      if (values.menu) { notice.textContent = ""; document.body.inert = true; }   // 저장하는 동안 두 번 눌리지 않게 잠근다
+      if (values.menu) { notice.textContent = ""; document.body.inert = true; }
       let result;
       try {
         result = await (await fetch(SHEET_URL + "?" + new URLSearchParams(values))).json();
@@ -50,17 +160,20 @@
     const DAYS = ["월", "화", "수", "목", "금"];
     const ymd = date => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }).replaceAll("-", "");
 
-    // 이번 주(또는 가장 최근 수업이 있는 주)의 월~금 날짜를 찾아 시간표를 불러온다
     async function getWeekTimetable() {
+      let fallback = null;
+
       for (let week = 0; week < 15; week++) {
         const base = new Date(Date.now() - 7 * week * DAY);
-        const dayOfWeek = base.getDay(); // 0(일) ~ 6(토)
+        const dayOfWeek = base.getDay();
         const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
         const mon = new Date(base.getTime() + diffToMon * DAY);
         const fri = new Date(mon.getTime() + 4 * DAY);
 
         const params = new URLSearchParams({
           Type: "json",
+          pIndex: "1",
+          pSize: "100",
           ATPT_OFCDC_SC_CODE: "B10",
           SD_SCHUL_CODE: "7010073",
           GRADE: "1",
@@ -70,7 +183,7 @@
         });
 
         const data = await (await fetch(NEIS_TIMETABLE + "?" + params)).json();
-        if (!data.hisTimetable) continue; // 이 주에는 시간표가 없다(방학 등)
+        if (!data.hisTimetable) continue;
 
         const rows = data.hisTimetable[1].row;
         const byDay = { "월": [], "화": [], "수": [], "목": [], "금": [] };
@@ -90,21 +203,21 @@
           }
         }
 
-        // 교시 순으로 정렬
         for (const key of DAYS) {
           byDay[key].sort((a, b) => a.perio - b.perio);
         }
 
-        return byDay;
+        const filledDays = DAYS.filter(key => byDay[key].length > 0).length;
+        if (filledDays === 5) return byDay;
+        if (!fallback && filledDays > 0) fallback = byDay;
       }
-      return null;
+      return fallback;
     }
 
     let weekData = null;
     let currentDay = "월";
-    const heartsCache = {}; // 요일별 하트 수를 기억해 두는 캐시
+    const heartsCache = {};
 
-    // 요일 탭 버튼 만들기
     function renderTabs() {
       const tabs = document.getElementById("tabs");
       tabs.innerHTML = "";
@@ -117,12 +230,11 @@
       }
     }
 
-    // 과목 목록과 하트 버튼 그리기
     function draw(dayKey, subjects) {
       const box = document.getElementById("subjects");
       box.innerHTML = "";
       if (!subjects || subjects.length === 0) {
-        box.innerHTML = `<p style="color:#666;">${dayKey}요일 시간표 정보가 없습니다.</p>`;
+        box.innerHTML = `<p style="color:#94a3b8;">${dayKey}요일 시간표 정보가 없습니다.</p>`;
         return;
       }
 
@@ -137,19 +249,16 @@
         button.className = "heart";
         button.textContent = `❤️ ${dayHearts[item.subject] || 0}`;
         button.onclick = async () => {
-          // 1. 시트 응답을 기다리지 않고 화면에 먼저 +1 반영 (낙관적 업데이트)
           const prevCount = dayHearts[item.subject] || 0;
           dayHearts[item.subject] = prevCount + 1;
           heartsCache[dayKey] = dayHearts;
           button.textContent = `❤️ ${dayHearts[item.subject]}`;
 
-          // 2. 뒤에서 구글 시트에 저장하고 최신 값으로 맞추기
           const result = await callSheet({ date: `1-1_${dayKey}`, menu: item.subject });
           if (result.ok) {
             heartsCache[dayKey] = result.counts;
             draw(dayKey, subjects);
           } else {
-            // 실패하면 원래 숫자로 복구
             dayHearts[item.subject] = prevCount;
             button.textContent = `❤️ ${prevCount}`;
           }
@@ -159,20 +268,16 @@
       }
     }
 
-    // 요일 선택 시 캐시가 있으면 즉시 보여주고, 없을 때만 시트에서 불러오기
     async function selectDay(day) {
       currentDay = day;
       renderTabs();
-      const info = document.getElementById("info");
-      info.textContent = `${day}요일 좋아하는 과목에 하트를 눌러 주세요.`;
+      document.getElementById("info").textContent = `${day}요일 좋아하는 과목에 하트를 눌러 주세요.`;
 
-      // 이미 불러온 적이 있으면 기다리지 않고 바로 그리기
       if (heartsCache[day]) {
         draw(day, weekData[day]);
         return;
       }
 
-      // 처음 여는 요일이면 과목 목록을 먼저 보여주고, 하트 수는 불러오는 대로 채우기
       draw(day, weekData[day]);
       const result = await callSheet({ date: `1-1_${day}` });
       if (result.ok) {
@@ -181,7 +286,6 @@
       }
     }
 
-    // 처음 실행
     getWeekTimetable().then(data => {
       const info = document.getElementById("info");
       if (!data) {
@@ -189,7 +293,6 @@
         return;
       }
       weekData = data;
-      // 오늘 요일이 평일이면 오늘 요일 탭을 기본으로 열기
       const todayIdx = new Date().getDay();
       const initialDay = (todayIdx >= 1 && todayIdx <= 5) ? DAYS[todayIdx - 1] : "월";
       selectDay(initialDay);
